@@ -44,7 +44,7 @@ const useCadvisor = _cadvisorServiceNameRegex !== "";
 const cadvisorServiceNameRegex = new RegExp(_cadvisorServiceNameRegex);
 const cadvisorPort = process.env.CADVISOR_PORT || "8080";
 const showNonSwarmContainers = process.env.SHOW_NON_SWARM_CONTAINERS === "true";
-const cpuNormalization = process.env.CPU_NORMALIZATION === "true";
+const nodeCpuNormalization = process.env.NODE_CPU_NORMALIZATION === "true";
 
 let pathPrefix = process.env.PATH_PREFIX || "/";
 if (pathPrefix.endsWith("/")) {
@@ -70,7 +70,7 @@ function formatBytes(bytes, decimals = 0) {
 
 // raw cores when normalizing, else 100%-per-core
 function formatContainerCpu(cpuPercent) {
-  if (cpuNormalization) {
+  if (nodeCpuNormalization) {
     return `cpu: ${parseFloat((cpuPercent / 100).toFixed(2))}`;
   }
   return `cpu: ${cpuPercent}%`;
@@ -417,7 +417,7 @@ const fetchNodeMetrics = ({ lastData, lastRunningNodeExportes, lastNodeMetrics }
               // cpu
               metricToSave.cpuSecondsTotal = sum(findAllMetricValue(metricsOfThisNode, "node_cpu_seconds_total", [{ name: "mode", notValue: "idle" }]));
               // node_cpu_seconds_total is per-core; divide by core count to normalize
-              let cpuCount = cpuNormalization
+              let cpuCount = nodeCpuNormalization
                 ? findAllMetricValue(metricsOfThisNode, "node_cpu_seconds_total", [{ name: "mode", value: "idle" }]).length
                 : 1;
               if (
