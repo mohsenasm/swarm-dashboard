@@ -44,6 +44,7 @@ const useCadvisor = _cadvisorServiceNameRegex !== "";
 const cadvisorServiceNameRegex = new RegExp(_cadvisorServiceNameRegex);
 const cadvisorPort = process.env.CADVISOR_PORT || "8080";
 const showNonSwarmContainers = process.env.SHOW_NON_SWARM_CONTAINERS === "true";
+const cpuNormalization = process.env.CPU_NORMALIZATION === "true";
 
 let pathPrefix = process.env.PATH_PREFIX || "/";
 if (pathPrefix.endsWith("/")) {
@@ -65,6 +66,14 @@ function formatBytes(bytes, decimals = 0) {
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))}${sizes[i]}`
+}
+
+// raw cores when normalizing, else 100%-per-core
+function formatContainerCpu(cpuPercent) {
+  if (cpuNormalization) {
+    return `cpu: ${parseFloat((cpuPercent / 100).toFixed(2))}`;
+  }
+  return `cpu: ${cpuPercent}%`;
 }
 
 // Docker API integration
@@ -407,12 +416,17 @@ const fetchNodeMetrics = ({ lastData, lastRunningNodeExportes, lastNodeMetrics }
 
               // cpu
               metricToSave.cpuSecondsTotal = sum(findAllMetricValue(metricsOfThisNode, "node_cpu_seconds_total", [{ name: "mode", notValue: "idle" }]));
+              // node_cpu_seconds_total is per-core; divide by core count to normalize
+              let cpuCount = cpuNormalization
+                ? findAllMetricValue(metricsOfThisNode, "node_cpu_seconds_total", [{ name: "mode", value: "idle" }]).length
+                : 1;
               if (
                 (metricToSave.cpuSecondsTotal !== undefined) &&
                 (lastMetricsOfThisNode.cpuSecondsTotal !== undefined) &&
+                (cpuCount > 0) &&
                 (timeDiffFromLastMetrics > 0)
               ) {
-                metricToSave.cpuPercent = Math.round((metricToSave.cpuSecondsTotal - lastMetricsOfThisNode.cpuSecondsTotal) * 100 / timeDiffFromLastMetrics);
+                metricToSave.cpuPercent = Math.round((metricToSave.cpuSecondsTotal - lastMetricsOfThisNode.cpuSecondsTotal) * 100 / timeDiffFromLastMetrics / cpuCount);
               }
 
               // memory
@@ -652,7 +666,7 @@ const addTaskMetricsToData = (data, lastRunningTasksMetrics) => {
       const taskMetric = lastRunningTasksMetrics[j];
       if (taskMetric.taskID === task["ID"]) {
         if (taskMetric.cpuPercent !== undefined) {
-          task.info.cpu = `cpu: ${taskMetric.cpuPercent}%`;
+          task.info.cpu = formatContainerCpu(taskMetric.cpuPercent);
         }
         if (taskMetric.memoryBytes !== undefined) {
           task.info.memory = `mem: ${formatBytes(taskMetric.memoryBytes)}`;
@@ -688,7 +702,7 @@ const addNonSwarmContainersToData = (data, nonSwarmContainers) => {
         "info": {}
       };
       if (container.cpuPercent !== undefined) {
-        task.info.cpu = `cpu: ${container.cpuPercent}%`;
+        task.info.cpu = formatContainerCpu(container.cpuPercent);
       }
       if (container.memoryBytes !== undefined) {
         task.info.memory = `mem: ${formatBytes(container.memoryBytes)}`;
