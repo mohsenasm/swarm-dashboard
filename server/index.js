@@ -497,16 +497,7 @@ const fetchTasksMetrics = ({ lastRunningCadvisors, lastRunningTasksMetrics, last
           }
 
           // memory
-          metricToSave.memoryBytes = findMetricValue(allMetrics, "container_memory_rss", [{ name: "container_label_com_docker_swarm_task_id", value: taskID }]);
-          // let memoryUsage = findMetricValue(allMetrics, "container_memory_usage_bytes", [{ name: "container_label_com_docker_swarm_task_id", value: taskID }]);
-          // let memoryCache = findMetricValue(allMetrics, "container_memory_cache", [{ name: "container_label_com_docker_swarm_task_id", value: taskID }]);
-          // console.log(memoryUsage, memoryCache);
-          // if (
-          //   (memoryUsage !== undefined) &&
-          //   (memoryCache !== undefined)
-          // ) {
-          //   metricToSave.memoryBytes = memoryUsage - memoryCache
-          // }
+          metricToSave.memoryBytes = findMetricValue(allMetrics, "container_memory_working_set_bytes", [{ name: "container_label_com_docker_swarm_task_id", value: taskID }]);
 
           runningTasksMetrics.push(metricToSave);
         }
@@ -607,16 +598,7 @@ const fetchNonSwarmContainersMetrics = ({ lastRunningCadvisors, lastRunningNonSw
             }
 
             // memory
-            metricToSave.memoryBytes = findMetricValue(metrics, "container_memory_rss", [{ name: "name", value: metricToSave.name }]);
-            // let memoryUsage = findMetricValue(metrics, "container_memory_usage_bytes", [{ name: "name", value: metricToSave.name }]);
-            // let memoryCache = findMetricValue(metrics, "container_memory_cache", [{ name: "name", value: metricToSave.name }]);
-            // console.log(memoryUsage, memoryCache);
-            // if (
-            //   (memoryUsage !== undefined) &&
-            //   (memoryCache !== undefined)
-            // ) {
-            //   metricToSave.memoryBytes = memoryUsage - memoryCache
-            // }
+            metricToSave.memoryBytes = findMetricValue(metrics, "container_memory_working_set_bytes", [{ name: "name", value: metricToSave.name }]);
 
             runningNonSwarmContainersMetrics.push(metricToSave);
           });
