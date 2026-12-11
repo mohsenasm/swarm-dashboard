@@ -16,7 +16,7 @@ nodeStatus : Json.Decoder NodeStatus
 nodeStatus =
     Json.map2 NodeStatus
         (Json.at [ "State" ] Json.string)
-        (Json.at [ "Addr" ] Json.string)
+        (Json.maybe (Json.at [ "Addr" ] Json.string) |> Json.map (Maybe.withDefault ""))
 
 
 managerStatus : Json.Decoder ManagerStatus
