@@ -497,16 +497,11 @@ const fetchTasksMetrics = ({ lastRunningCadvisors, lastRunningTasksMetrics, last
           }
 
           // memory
-          metricToSave.memoryBytes = findMetricValue(allMetrics, "container_memory_rss", [{ name: "container_label_com_docker_swarm_task_id", value: taskID }]);
-          // let memoryUsage = findMetricValue(allMetrics, "container_memory_usage_bytes", [{ name: "container_label_com_docker_swarm_task_id", value: taskID }]);
-          // let memoryCache = findMetricValue(allMetrics, "container_memory_cache", [{ name: "container_label_com_docker_swarm_task_id", value: taskID }]);
-          // console.log(memoryUsage, memoryCache);
-          // if (
-          //   (memoryUsage !== undefined) &&
-          //   (memoryCache !== undefined)
-          // ) {
-          //   metricToSave.memoryBytes = memoryUsage - memoryCache
-          // }
+          const taskLabels = [{ name: "container_label_com_docker_swarm_task_id", value: taskID }];
+          const rss = findMetricValue(allMetrics, "container_memory_rss", taskLabels);
+          metricToSave.memoryBytes = rss === undefined || rss === 0
+            ? findMetricValue(allMetrics, "container_memory_working_set_bytes", taskLabels) ?? rss
+            : rss;
 
           runningTasksMetrics.push(metricToSave);
         }
