@@ -158,14 +158,22 @@ const metricRequest = async (url) => {
   return await response.text();
 };
 
-const fetchMetrics = (nodes) =>
-  Promise.all(
+const fetchMetrics = async (nodes) => {
+  const results = await Promise.allSettled(
     nodes.map(node =>
       metricRequest(node.url)
         .then(parsePrometheusTextFormat)
         .then(metrics => ({ nodeID: node.nodeID, metrics }))
     )
   );
+  return results.flatMap((result, index) => {
+    if (result.status === 'fulfilled') {
+      return [result.value];
+    }
+    console.error(`Could not fetch metrics from ${nodes[index].url}`, result.reason);
+    return [];
+  });
+};
 
 // Docker API returns networks in an undefined order, this
 // stabilizes the order for effective caching
@@ -384,16 +392,15 @@ const currentTime = () => Math.floor(Date.now() / 1000);
 const fetchNodeMetrics = ({ lastData, lastRunningNodeExportes, lastNodeMetrics }, callback) => {
   let nodeMetrics = [];
   if (lastRunningNodeExportes.length > 0) { // should fetch metrics
-    fetchMetrics(lastRunningNodeExportes.map(({ address }) => {
-      return { url: `http://${address}:${nodeExporterPort}/metrics` }
+    fetchMetrics(lastRunningNodeExportes.map(({ nodeID, address }) => {
+      return { nodeID, url: `http://${address}:${nodeExporterPort}/metrics` }
     }))
       .then(metricsList => {
         for (let i = 0; i < lastData.nodes.length; i++) {
           let node = lastData.nodes[i];
-          for (let j = 0; j < lastRunningNodeExportes.length; j++) {
-            const nodeExporterTask = lastRunningNodeExportes[j];
-            if (node["ID"] === nodeExporterTask.nodeID) {
-              const metricsOfThisNode = metricsList[j].metrics;
+          for (let j = 0; j < metricsList.length; j++) {
+            const { nodeID, metrics: metricsOfThisNode } = metricsList[j];
+            if (node["ID"] === nodeID) {
               const metricToSave = { nodeID: node["ID"], fetchTime: currentTime() };
 
               // last metrics
